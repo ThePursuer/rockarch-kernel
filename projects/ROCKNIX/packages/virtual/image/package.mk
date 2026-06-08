@@ -38,6 +38,14 @@ then
   EMULATION_DEVICE=no
   ENABLE_32BIT=no
   PKG_DEPENDS_TARGET+=" ${PKG_TOOLS} ${PKG_FONTS} misc-packages"
+
+  # rockarch (issue 09): retain mesa/turnip in the trimmed stateless squashfs.
+  # BASE_ONLY normally drops mesa because it only arrives transitively via the
+  # excluded weston/swaywm/gamescope stack. The Arch gaming session live-borrows
+  # turnip (libvulkan_freedreno.so + freedreno_icd.aarch64.json) from this
+  # squashfs at boot (mount-storage.sh, issue 04), so it must stay. turnip is
+  # built inside the mesa package, gated on GRAPHIC_DRIVERS containing freedreno.
+  [ "${VULKAN_SUPPORT}" = "yes" ] && PKG_DEPENDS_TARGET+=" mesa ${VULKAN}"
 else
   PKG_DEPENDS_TARGET+=" ${PKG_TOOLS} ${PKG_FONTS} ${PKG_SOUND} ${PKG_SYNC} ${PKG_GRAPHICS} ${PKG_UI} ${PKG_UI_TOOLS} ${PKG_MULTIMEDIA} misc-packages"
 
