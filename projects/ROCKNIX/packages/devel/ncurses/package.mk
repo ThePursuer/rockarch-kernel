@@ -67,7 +67,8 @@ PKG_CONFIGURE_OPTS_HOST="--enable-termcap \
                          --with-shared \
                          --enable-pc-files \
                          --without-tests \
-                         --without-manpages"
+                         --without-manpages \
+                         --with-default-terminfo-dir=${TOOLCHAIN}/share/terminfo"
 
 pre_configure_target() {
   cat >config.cache <<EOF

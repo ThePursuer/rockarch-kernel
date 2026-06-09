@@ -48,7 +48,27 @@ EOF
 }
 
 post_install() {
-  ln -sf rocknix.target ${INSTALL}/usr/lib/systemd/system/default.target
+  # rockarch (issue 09): the BASE_ONLY stateless fallback has no EmulationStation,
+  # so booting the graphical session just yields a blank compositor. Boot to a
+  # console instead — textmode.target Requires only multi-user.target (skips
+  # graphical.target/sway) and pulls shell.service (a console on /dev/tty1).
+  # Full builds keep the normal graphical rocknix.target.
+  if [ "${BASE_ONLY}" = "true" ]; then
+    ln -sf textmode.target ${INSTALL}/usr/lib/systemd/system/default.target
+
+    # shell.service is an AUTOLOGIN root shell. A fallback that sits under the OS
+    # should ask for a password, so swap it for a real login prompt on tty1. Root
+    # keeps ROCKNIX's default password (shipped in /usr/cache/shadow); change it
+    # on-device with `passwd` / `setrootpass` after logging in.
+    mkdir -p ${INSTALL}/usr/lib/systemd/system/shell.service.d
+    cat > ${INSTALL}/usr/lib/systemd/system/shell.service.d/10-rockarch-login.conf <<'EOF'
+[Service]
+ExecStart=
+ExecStart=-/usr/bin/login
+EOF
+  else
+    ln -sf rocknix.target ${INSTALL}/usr/lib/systemd/system/default.target
+  fi
 
   if [ ! -d "${INSTALL}/usr/share" ]
   then
