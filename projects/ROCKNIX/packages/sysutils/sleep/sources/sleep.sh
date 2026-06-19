@@ -74,6 +74,37 @@ modules() {
   esac
 }
 
+wakefilter() {
+  # Disarm wake sources that should never wake a suspended handheld, e.g. the
+  # PMIC 'battery' notifier and a controller's 'ps-controller-battery'. These
+  # are re-scanned on every suspend because some nodes (notably HID controller
+  # battery) are created at connect time with rotating names that a static
+  # udev rule cannot catch.
+  #
+  # Allowlist-to-disable: ONLY battery-class sources are touched, so a device's
+  # wake/power button (a gpio-keys or pwrkey node, named differently per board)
+  # can never be disarmed here. Charger-detect sources (qcom-battmgr-usb,
+  # ucsi-source-psy) do not contain 'battery' and stay armed so wake-on-plug
+  # keeps working. Devices that also want to disarm board-specific sources
+  # (e.g. gpio-keys, where the wake button is a separate node) should do so
+  # from their own quirks sleep.d/pre/ hook, not here.
+  [ "$(get_setting system.wakefilter)" == "0" ] && return 0
+  for w in /sys/class/wakeup/wakeup*; do
+    [ -e "${w}/name" ] || continue
+    name="$(cat "${w}/name" 2>/dev/null)"
+    case "${name}" in
+      *pwr*|*power*) continue ;;   # defense-in-depth: never a button
+      *battery*)    : ;;           # 'battery' + 'ps-controller-battery-*'
+      *)            continue ;;
+    esac
+    dev="$(readlink -f "${w}/device" 2>/dev/null)"
+    [ -n "${dev}" ] && [ -e "${dev}/power/wakeup" ] || continue
+    if echo disabled >"${dev}/power/wakeup" 2>/dev/null; then
+      log $0 "Wakeup filter: disabled '${name}'."
+    fi
+  done
+}
+
 quirks() {
   for QUIRK in /usr/lib/autostart/quirks/platforms/"${HW_DEVICE}"/sleep.d/${1}/* \
                /usr/lib/autostart/quirks/devices/"${QUIRK_DEVICE}"/sleep.d/${1}/*; do
@@ -93,6 +124,7 @@ case $1 in
     bluetooth stop
     powerstate stop
     modules stop
+    wakefilter
     quirks pre
     touch /run/.last_sleep_time
     ;;
