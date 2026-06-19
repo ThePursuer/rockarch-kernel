@@ -1,0 +1,20 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0
+# Copyright (C) 2024-present ROCKNIX (https://github.com/ROCKNIX)
+
+# On SM8550 (Retroid Pocket 6 et al.) the power button is a dedicated PMIC
+# 'pwrkey' wake node, so the gpio-keys block (volume buttons + rear paddles)
+# carries no wake button -- it only produces accidental-bump wakes in a bag.
+# Disarm it on suspend. The universal wakefilter in sleep.sh already handles
+# the battery-class sources, and pwrkey stays armed to wake the device.
+
+for w in /sys/class/wakeup/wakeup*; do
+  [ -e "${w}/name" ] || continue
+  case "$(cat "${w}/name" 2>/dev/null)" in
+    *gpio-keys*) : ;;
+    *)           continue ;;
+  esac
+  dev="$(readlink -f "${w}/device" 2>/dev/null)"
+  [ -n "${dev}" ] && [ -e "${dev}/power/wakeup" ] || continue
+  echo disabled >"${dev}/power/wakeup" 2>/dev/null
+done
